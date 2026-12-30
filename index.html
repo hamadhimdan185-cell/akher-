@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>آخر حصن</title>
+<meta name="claude:search" content="لعبة تصويب ثلاثية الأبعاد بمنظور الشخص الأول. يقاتل اللاعب موجات من الجنود في ساحة صحراوية عند الغروب بثلاثة أسلحة. تعمل باللمس وبلوحة المفاتيح والفأرة.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{margin:0;height:100%;overflow:hidden;background:#1c1712;font-family:Tahoma,Arial,sans-serif;color:#f4ead8;user-select:none;-webkit-user-select:none}
+canvas{display:block;touch-action:none}
+.u{position:fixed;text-shadow:0 1px 3px #000;pointer-events:none;font-weight:bold}
+#hp{top:calc(env(safe-area-inset-top,0px) + 12px);right:14px}
+#sc{top:calc(env(safe-area-inset-top,0px) + 12px);left:14px}
+#x{top:50%;left:50%;transform:translate(-50%,-50%);font:28px monospace}
+#hit{inset:0;background:radial-gradient(transparent 40%,#a00);opacity:0}
+button{font:bold 17px Tahoma,sans-serif;color:#fff;background:#000a;border:1px solid #f4ead866;border-radius:8px;padding:10px 16px;touch-action:none}
+.k{position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 18px)}
+#fire{right:18px;width:88px;height:88px;border-radius:50%;background:#b3361fcc}
+#gun{left:18px}
+#m{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;background:#1c1712e6;padding:20px}
+h1{font-size:clamp(42px,12vw,88px);margin:0;color:#e9a84c}
+p{max-width:30em;line-height:1.8}
+#go{background:#b3361f;padding:14px 40px;font-size:20px}
+</style>
+</head>
+<body>
+<div class="u" id="msg" style="top:22%;width:100%;text-align:center;font-size:24px;color:#e9a84c"></div><button class="k" id="ads" style="right:122px">تصويب</button><div class="u" id="x">+</div><div class="u" id="hit"></div><div class="u" id="hp"></div><div class="u" id="sc"></div>
+<button class="k" id="gun"></button><button class="k" id="fire">نار</button>
+<div id="m"><h1 id="h">آخر حصن</h1>
+<p id="t">أنت ياسين، جندي من قرية وادي الزيتون. أهلك ما زالوا فيها، والعدو في الطريق.<br><br>الحاسوب: الفأرة للتوجيه، زر أيسر للإطلاق، أيمن للتصويب، العجلة أو Q أو 1-4 للسلاح، R للتلقيم، WASD للحركة.<br>الهاتف: يسار الشاشة للحركة، يمينها للنظر.</p>
+<button id="go">ابدأ القتال</button></div>
+<script src="three.min.js"></script>
+<script>
+const T=THREE,$=i=>document.getElementById(i);
+const R=new T.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,1.6));R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.toneMapping=T.ACESFilmicToneMapping;R.outputEncoding=T.sRGBEncoding;document.body.prepend(R.domElement);
+const S=new T.Scene();S.background=new T.Color(0xc99a6b);S.fog=new T.Fog(0xc99a6b,18,75);
+const C=new T.PerspectiveCamera(72,1,.05,200);C.rotation.order='YXZ';S.add(C);
+function size(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()}addEventListener('resize',size);size();
+S.add(new T.HemisphereLight(0xffe2bd,0x4a3826,.7));
+const sun=new T.DirectionalLight(0xffc27a,1.3);sun.position.set(20,22,10);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-35,right:35,top:35,bottom:-35});S.add(sun);
+function tex(base,n,rep,lines){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle=base;g.fillRect(0,0,256,256);
+for(let i=0;i<n;i++){g.fillStyle=Math.random()<.5?'#0002':'#fff1';const s=1+Math.random()*3;g.fillRect(Math.random()*256,Math.random()*256,s,s)}
+if(lines){g.strokeStyle='#0006';g.lineWidth=4;for(let y=0;y<256;y+=42){g.strokeRect(0,y,256,42);for(let X=(y/42%2)*40;X<256;X+=80){g.beginPath();g.moveTo(X,y);g.lineTo(X,y+42);g.stroke()}}}
+const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rep,rep);t.encoding=T.sRGBEncoding;return t}
+const mat=(o)=>new T.MeshStandardMaterial(Object.assign({roughness:.9},o));
+function mesh(g,m,x,y,z,p){const o=new T.Mesh(g,m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;(p||S).add(o);return o}
+const box=(w,h,d)=>new T.BoxGeometry(w,h,d),cyl=(r,h)=>new T.CylinderGeometry(r,r,h,12);
+const hgt=(x,z)=>{const d=Math.hypot(x,z),k=Math.min(1,Math.max(0,(d-5)/10)),m=Math.max(0,d-28);return k*(Math.sin(x*.19)*Math.cos(z*.16)*1.6+Math.sin(x*.47+z*.31)*.45)+m*m*.07};
+const tg=new T.PlaneGeometry(110,110,90,90);tg.rotateX(-Math.PI/2);const tp=tg.attributes.position,col=[],c1=new T.Color(0x7d7a45),c2=new T.Color(0xb59262),c3=new T.Color(0x6f6259);
+for(let i=0;i<tp.count;i++){const x=tp.getX(i),z=tp.getZ(i),y=hgt(x,z);tp.setY(i,y);const c=c1.clone().lerp(c2,.5+.5*Math.sin(x*.3+Math.sin(z*.23)*3)).lerp(c3,Math.min(1,Math.max(0,(y-2)/5)));col.push(c.r,c.g,c.b)}
+tg.setAttribute('color',new T.Float32BufferAttribute(col,3));tg.computeVertexNormals();
+const wood=mat({map:tex('#7a5530',1500,1,true)}),brick=mat({map:tex('#b09a78',2500,1,true)}),metal=mat({color:0x2a2c2e,metalness:.8,roughness:.35});
+const solids=[],walls=[];
+walls.push(mesh(tg,mat({vertexColors:true,map:tex('#d8d0c4',9000,24)}),0,0,0));
+function solid(o,hx,hz){walls.push(o);solids.push({x:o.position.x,z:o.position.z,hx,hz})}
+for(const [x,z] of [[-7,-7],[8,-9],[6,7],[-10,8],[1,-15]])solid(mesh(box(2,1.5,1.2),wood,x,hgt(x,z)+.6,z),1,.6);
+for(const [x,z] of [[-17,-14],[16,13],[18,-17]]){const y=hgt(x,z);solid(mesh(box(6,3.6,.5),brick,x,y+1.4,z),3,.25);solid(mesh(box(.5,2.6,4),brick,x-3,y+1,z+2),.25,2)}
+const rock=mat({color:0x776a5c,flatShading:true}),leaf=mat({color:0x66734a,flatShading:true});
+for(let i=0;i<90;i++){const a=i*2.4,d=9+(i*7.3)%28,x=Math.cos(a)*d,z=Math.sin(a)*d,y=hgt(x,z);
+if(i%3){const r=.2+(i%7)*.13,o=mesh(new T.DodecahedronGeometry(r),rock,x,y+r*.3,z);o.rotation.set(i,i*2,0);if(r>.6)solid(o,r*.8,r*.8)}
+else{solid(mesh(cyl(.18,2),wood,x,y+1,z),.25,.25);mesh(new T.IcosahedronGeometry(1.1,1),leaf,x,y+2.5,z).scale.y=.75}}
+const gun=new T.Group();C.add(gun);
+const wd=mat({color:0x6b3f1d,roughness:.6}),hand=mat({color:0xb07a55}),slv=mat({color:0x4d5236});
+function model(parts){const g=new T.Group();gun.add(g);for(const [m,w,h,d,x,y,z,rx] of parts){mesh(box(w,h,d),m,x,y,z,g).rotation.x=rx||0}
+mesh(box(.09,.09,.14),hand,0,-.13,.08,g);mesh(box(.11,.11,.4),slv,.04,-.18,.34,g).rotation.x=.25;return g}
+const tube=(g,r,len,y,z,m)=>{mesh(cyl(r,len),m||metal,0,y,z,g).rotation.x=Math.PI/2};
+const M=[model([[metal,.05,.06,.26,0,.01,-.08],[metal,.045,.15,.07,0,-.09,.04,.3],[metal,.01,.02,.02,0,.05,-.2]]),
+model([[metal,.06,.08,.36,0,0,-.05],[wd,.065,.07,.2,0,-.005,-.33],[wd,.055,.09,.28,0,-.03,.26,.12],[metal,.04,.12,.07,0,-.09,-.1,-.25],[metal,.04,.1,.07,0,-.18,-.14,-.55],[metal,.012,.07,.012,0,.06,-.55]]),
+model([[metal,.07,.08,.3,0,0,0],[wd,.075,.06,.18,0,-.055,-.3],[wd,.055,.09,.28,0,-.03,.28,.12]]),
+model([[wd,.065,.08,.6,0,-.02,.02],[metal,.012,.05,.02,0,.05,-.08],[metal,.012,.05,.02,0,.05,.06]])];
+tube(M[1],.014,.4,.012,-.58);tube(M[2],.022,.6,.025,-.45);tube(M[2],.018,.5,-.015,-.4);tube(M[3],.015,.75,.015,-.65);tube(M[3],.035,.3,.1,0);
+const flash=new T.PointLight(0xffb050,0,8);flash.position.set(0,.03,-.65);gun.add(flash);
+const spark=new T.Mesh(new T.SphereGeometry(.05,8,8),new T.MeshBasicMaterial({color:0xffd27a}));spark.position.copy(flash.position);gun.add(spark);
+const G=[{n:'مسدس M1911',r:.25,d:34,k:1,s:.008,mag:7,z:-.24,u:0},{n:'كلاشنكوف AK-47',r:.1,d:28,k:1,s:.03,mag:30,z:-.8,u:0},{n:'خرطوش Remington',r:.8,d:20,k:8,s:.11,mag:6,z:-.76,u:1},{n:'قنّاص Mosin',r:1.2,d:160,k:1,s:0,mag:5,z:-1.04,u:2}];
+const RK=[[0,'جندي'],[500,'عريف'],[1500,'رقيب'],[3000,'ملازم'],[5000,'نقيب'],[8000,'رائد'],[12000,'عقيد']];
+const ST=[['رسالة أمي','«يا ياسين، لا تقلق علينا». كتبتها أمك قبل أن ينقطع الخط. تحتها رسمت أختك ليلى شجرة زيتون وجندياً صغيراً. طويت الورقة ووضعتها في جيبك.'],['رفيق الخندق','كان سليم يقاسمك الخبز ويحدثك عن عرسه المؤجل. أصيب الليلة. أعطاك خاتمه وقال: أوصله إليها. لم يقل «إن نجوت»، قال: أوصله.'],['القافلة','صوت في اللاسلكي: أهل القرية يعبرون الجبل، وبينهم أم تسأل عن ابنها. يحتاجون وقتاً، ولا أحد بينهم وبين العدو سواك.'],['ليلى','جاءك صوتها متقطعاً: «ياسين، الشجرة التي رسمتها… سأزرعها حين تعود». مسحت وجهك بكمّك وأعدت تلقيم سلاحك.'],['آخر طلقة','الفجر يقترب، والقافلة عند آخر منعطف. موجة واحدة ويصلون.']];
+let rk=0,mag,res,rl=0,ads=false,save={};
+const skin=mat({color:0xa9744f}),cloth=mat({map:tex('#4b5134',2000,1)}),dark=mat({color:0x23241c});
+let E=[],w,ammo,hp,score,wave,cool,on=false,vy,keys={},move={x:0,y:0},firing=false,AC,kick=0,t0=0;
+function soldier(x,z){const g=new T.Group(),legs=[];g.position.set(x,0,z);
+for(const s of [-1,1]){const l=new T.Group();l.position.set(s*.14,.85,0);mesh(cyl(.11,.85),dark,0,-.42,0,l);g.add(l);legs.push(l);mesh(cyl(.08,.6),cloth,s*.36,1.22,.12,g).rotation.x=-.7}
+mesh(box(.55,.65,.3),cloth,0,1.18,0,g);mesh(box(.44,.4,.36),dark,0,1.22,0,g);
+const head=mesh(new T.SphereGeometry(.17,16,12),skin,0,1.68,0,g);head.userData.head=true;
+mesh(new T.SphereGeometry(.2,16,8,0,7,0,1.6),dark,0,1.72,0,g);mesh(box(.08,.1,.8),metal,.12,1.1,.42,g);
+g.userData={hp:70+wave*8,legs,shot:2+Math.random()*2,dead:0};S.add(g);E.push(g)}
+function say(t){$('msg').textContent=t;clearTimeout(say.t);say.t=setTimeout(()=>$('msg').textContent='',2500)}
+function screen(h,t,b,f){on=false;firing=false;keys={};move={x:0,y:0};if(document.exitPointerLock)document.exitPointerLock();$('h').textContent=h;$('t').textContent=t;$('go').textContent=b;$('go').onclick=()=>{$('m').style.display='none';on=true;lock();f()};$('m').style.display='flex'}
+function lock(){try{const p=R.domElement.requestPointerLock&&R.domElement.requestPointerLock();if(p&&p.catch)p.catch(()=>{})}catch(e){}}
+function spawn(){save={score,wave};for(let i=0;i<3+wave*2;i++){const a=Math.random()*7,c=v=>Math.max(-27,Math.min(27,v));soldier(c(C.position.x+Math.cos(a)*24),c(C.position.z+Math.sin(a)*24))}hud()}
+function next(){wave++;const c=ST[wave-1];if(c)screen(c[0],c[1],'إلى المعركة',spawn);else{say('الموجة '+wave);spawn()}}
+function reload(){if(!rl&&mag[w]<G[w].mag&&res[w]>0){rl=1.4;say('تلقيم…')}}
+function sound(d,f,v){try{const b=AC.createBuffer(1,AC.sampleRate*d,AC.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*Math.pow(1-i/a.length,3);const s=AC.createBufferSource(),l=AC.createBiquadFilter(),g=AC.createGain();s.buffer=b;l.type='lowpass';l.frequency.value=f;g.gain.value=v;s.connect(l).connect(g).connect(AC.destination);s.start()}catch(e){}}
+function push(p,r){for(const s of solids){const dx=p.x-s.x,dz=p.z-s.z,ox=s.hx+r-Math.abs(dx),oz=s.hz+r-Math.abs(dz);if(ox>0&&oz>0){if(ox<oz)p.x+=Math.sign(dx)*ox;else p.z+=Math.sign(dz)*oz}}}
+function setGun(i){if(G[i].u>rk){say('يُفتح برتبة '+RK[G[i].u][1]);return false}w=i;rl=0;M.forEach((m,j)=>m.visible=j==i);flash.position.z=spark.position.z=G[i].z;hud();return true}
+function cycle(d){for(let k=1;k<4;k++){const i=(w+d*k+8)%4;if(G[i].u<=rk){setGun(i);return}}}
+function hud(){$('hp').textContent=RK[rk][1]+'، الصحة '+Math.max(0,Math.ceil(hp));$('sc').textContent='الموجة '+wave+'، النقاط '+score;$('gun').textContent=G[w].n+' '+mag[w]+'/'+(w?res[w]:'∞')}
+const ray=new T.Raycaster();
+function shoot(){if(cool>0||rl)return;if(!mag[w]){if(res[w])reload();else setGun(0);return}const g=G[w];cool=g.r;mag[w]--;kick=1;sound(w>1?.45:.2,w>1?1200:2600,.5);
+const alive=E.filter(e=>!e.userData.dead);E.forEach(e=>e.updateMatrixWorld());
+for(let i=0;i<g.k;i++){const sp=ads&&g.k==1?g.s*.3:g.s;ray.setFromCamera(new T.Vector2((Math.random()-.5)*sp,(Math.random()-.5)*sp),C);
+const h=ray.intersectObjects(alive.concat(walls),true)[0];if(!h)continue;let o=h.object;while(o.parent&&!alive.includes(o))o=o.parent;
+if(alive.includes(o)&&!o.userData.dead){o.userData.hp-=g.d*(1+rk*.08)*(h.object.userData.head?3:1);$('x').style.color='#f43';setTimeout(()=>$('x').style.color='',90);if(o.userData.hp<=0){o.userData.dead=.01;score+=h.object.userData.head?150:100;res[1]+=12;res[2]+=2;res[3]+=1}}}
+while(RK[rk+1]&&score>=RK[rk+1][0]){rk++;hp=100+rk*10;say('ترقية: أصبحت '+RK[rk][1])}hud()}
+function reset(n,sc){E.forEach(e=>S.remove(e));E=[];wave=n;score=sc;rk=0;while(RK[rk+1]&&score>=RK[rk+1][0])rk++;hp=100+rk*10;cool=0;res=[99,120,24,20];mag=G.map(g=>g.mag);ads=false;C.position.set(0,1.65,4);C.rotation.set(0,0,0);setGun(0)}
+function start(){try{AC=AC||new AudioContext()}catch(e){}$('m').style.display='none';on=true;lock();reset(0,0);next()}
+function update(dt){
+const mx=move.x+(keys.KeyD?1:0)-(keys.KeyA?1:0),mz=move.y+(keys.KeyS?1:0)-(keys.KeyW?1:0),l=Math.max(1,Math.hypot(mx,mz)),y=C.rotation.y;
+C.position.x+=(mx*Math.cos(y)+mz*Math.sin(y))/l*5*dt;C.position.z+=(mz*Math.cos(y)-mx*Math.sin(y))/l*5*dt;push(C.position,.4);C.position.x=Math.max(-28,Math.min(28,C.position.x));C.position.z=Math.max(-28,Math.min(28,C.position.z));C.position.y=hgt(C.position.x,C.position.z)+1.65;
+if(rl){rl-=dt;if(rl<=0){rl=0;const n=Math.min(G[w].mag-mag[w],res[w]);mag[w]+=n;if(w)res[w]-=n;hud()}}
+cool-=dt;if(firing||keys.Space)shoot();t0+=dt;
+for(const e of E){const u=e.userData;if(u.dead){u.dead+=dt;e.rotation.x=-Math.min(1.5,u.dead*4);continue}
+const dx=C.position.x-e.position.x,dz=C.position.z-e.position.z,d=Math.hypot(dx,dz);e.rotation.y=Math.atan2(dx,dz);
+e.position.y=hgt(e.position.x,e.position.z);
+const see=()=>{const a=new T.Vector3(e.position.x,e.position.y+1.5,e.position.z);ray.set(a,C.position.clone().sub(a).normalize());const h=ray.intersectObjects(walls)[0];return !h||h.distance>d};
+if(d>7){e.position.x+=dx/d*1.9*dt;e.position.z+=dz/d*1.9*dt;push(e.position,.35);u.legs[0].rotation.x=Math.sin(t0*8)*.6;u.legs[1].rotation.x=-u.legs[0].rotation.x}
+u.shot-=dt;if(u.shot<0){u.shot=1.6+Math.random()*1.5;if(d<22&&see()){sound(.18,900,.25);if(Math.random()<.65-d*.018){hp-=8;$('hit').style.opacity=1;hud()}}}}
+E=E.filter(e=>{if(e.userData.dead>4){S.remove(e);return false}return true});
+if(hp<=0){screen('سقط ياسين','لكن القافلة ما زالت في الطريق. انهض.','أعد المحاولة',()=>{reset(save.wave,save.score);spawn()})}
+else if(E.every(e=>e.userData.dead)){hp=Math.min(100+rk*10,hp+40);E.forEach(e=>S.remove(e));E=[];
+if(wave==5)screen('وادي الزيتون','وصلت القافلة كلها. بعد شهر سلّمت الخاتم، ووقفت طويلاً عند بابها لا تعرف كيف تبدأ. ثم عدت إلى بيتك، وكانت ليلى تنتظرك وبيدها شتلة زيتون.','واصل القتال',next);else next();hud()}}
+let last=0;(function loop(t){requestAnimationFrame(loop);const dt=Math.min(.04,(t-last)/1000||0);last=t;if(on)update(dt);
+kick=Math.max(0,kick-dt*8);C.fov+=((ads?(w==3?22:48):72)-C.fov)*.2;C.updateProjectionMatrix();gun.visible=!(ads&&w==3);gun.position.set(ads?0:.2,-.18+Math.sin(t0*2)*.003,-.42+kick*.07);gun.rotation.x=kick*.15;flash.intensity=kick>.6?3:0;spark.visible=kick>.6;
+$('hit').style.opacity=Math.max(0,$('hit').style.opacity-dt*2);R.render(S,C)})(0);
+$('go').onclick=start;
+$('gun').onclick=()=>on&&cycle(1);$('ads').onclick=()=>ads=!ads;
+const f=$('fire');f.onpointerdown=e=>{f.setPointerCapture(e.pointerId);firing=true};f.onpointerup=f.onpointercancel=()=>firing=false;
+addEventListener('keydown',e=>{keys[e.code]=true;if(!on)return;const i=['Digit1','Digit2','Digit3','Digit4'].indexOf(e.code);if(i>=0)setGun(i);if(e.code=='KeyQ')cycle(1);if(e.code=='KeyR')reload();if(e.code=='Space')e.preventDefault()});
+addEventListener('keyup',e=>keys[e.code]=false);
+addEventListener('wheel',e=>{if(on)cycle(e.deltaY>0?1:-1)});
+const P={},cv=R.domElement;
+function look(dx,dy){const k=ads?.4:1;C.rotation.y-=dx*.0035*k;C.rotation.x=Math.max(-1,Math.min(1,C.rotation.x-dy*.003*k))}
+cv.oncontextmenu=e=>e.preventDefault();
+addEventListener('mousemove',e=>{if(on)look(e.movementX,e.movementY)});
+addEventListener('mousedown',e=>{if(!on||e.target!=cv)return;if(!document.pointerLockElement)lock();if(e.button==2)ads=true;else firing=true});
+addEventListener('mouseup',e=>{if(e.button==2)ads=false;else firing=false});
+cv.onpointerdown=e=>{if(e.pointerType=='mouse')return;cv.setPointerCapture(e.pointerId);P[e.pointerId]={stick:e.clientX<innerWidth/2,sx:e.clientX,sy:e.clientY,x:e.clientX,y:e.clientY}};
+cv.onpointermove=e=>{const p=P[e.pointerId];if(!p)return;if(p.stick){move.x=Math.max(-1,Math.min(1,(e.clientX-p.sx)/45));move.y=Math.max(-1,Math.min(1,(e.clientY-p.sy)/45))}else look((e.clientX-p.x)*1.7,(e.clientY-p.y)*1.7);p.x=e.clientX;p.y=e.clientY};
+cv.onpointerup=cv.onpointercancel=e=>{const p=P[e.pointerId];if(p&&p.stick)move={x:0,y:0};delete P[e.pointerId]};
+</script>
+</body>
+</html>
